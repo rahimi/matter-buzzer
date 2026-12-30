@@ -1,0 +1,47 @@
+/*
+ * Battery deployment overlay for XIAO nRF54L15
+ *
+ * This overlay disables unused peripherals to minimize power consumption.
+ * Use with prj_battery.conf:
+ *   west build -b xiao_nrf54l15/nrf54l15/cpuapp -p always -d build_deploy -- \
+ *       -DEXTRA_CONF_FILE="prj_battery.conf" \
+ *       -DEXTRA_DTC_OVERLAY_FILE="boards/xiao_nrf54l15_nrf54l15_cpuapp_battery.overlay"
+ */
+
+/* Disable UART peripherals - saves significant power from high-frequency clocks */
+&uart20 {
+	status = "disabled";
+};
+
+&uart21 {
+	status = "disabled";
+};
+
+/* Disable PDM microphone - not used in door buzzer */
+&pdm20 {
+	status = "disabled";
+};
+
+/*
+ * Disable the on-board LSM6DS3TR-C IMU *before* its bus.
+ *
+ * Disabling &i2c30 alone leaves the sensor node enabled, so the lsm6dsl
+ * driver still gets instantiated and then fails to link against the
+ * now-absent bus device ("__device_dts_ord_N undeclared").
+ */
+&lsm6ds3tr_c {
+	status = "disabled";
+};
+
+&i2c30 {
+	status = "disabled";
+};
+
+/*
+ * Note: We keep the following enabled:
+ * - adc: Required for battery voltage monitoring
+ * - gpio0, gpio1, gpio2: Required for buzzer control and door ring detection
+ * - gpiote20, gpiote30: Required for GPIO interrupts
+ * - i2c22: Available on XIAO connector (disabled by default, kept for future use)
+ * - vbat_pwr regulator: Required for battery monitoring load switch
+ */

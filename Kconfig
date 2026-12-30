@@ -1,0 +1,185 @@
+#
+# Copyright (c) 2023 Nordic Semiconductor
+#
+# SPDX-License-Identifier: LicenseRef-Nordic-5-Clause
+#
+mainmenu "Matter Door Buzzer application"
+
+config BUZZER_ACTIVATION_DURATION_MS
+	int "Buzzer activation duration in milliseconds"
+	default 5000
+	help
+	  Duration in milliseconds that the buzzer remains active after an unlock
+	  command is received. After this duration, the device automatically
+	  returns to the locked (idle) state.
+
+config DOOR_RING_DEBOUNCE_MS
+	int "Door ring detection debounce time in milliseconds"
+	default 100
+	help
+	  How long the ring contact must stay quiet before a ring counts
+	  as over. The start of a ring is confirmed much sooner, see
+	  DOOR_RING_CONFIRM_MS, so a pulse shorter than this is still reported.
+
+config DOOR_RING_CONFIRM_MS
+	int "Time the ring contact has to be closed to count, in milliseconds"
+	default 10
+	range 1 100
+	help
+	  Interference on the wire, for example from the opener relay, is
+	  shorter than this. A relay contact cannot close for less.
+
+config DOOR_RING_MIN_REPORT_MS
+	int "Minimum time a ring is reported, in milliseconds"
+	default 1000
+	help
+	  Keep the Boolean State attribute at "ringing" for at least this long.
+	  Without it a very short pulse could be over before the first report is
+	  built, and a controller that only looks at the attribute would never
+	  see it.
+
+config RING_ACTIVE_HOLD_S
+	int "Time to stay in ICD active mode after a ring, in seconds"
+	default 60
+	range 0 600
+	help
+	  After a ring the device keeps polling its Thread parent at the fast
+	  interval for this long, so that the unlock command that usually follows
+	  arrives quickly. 0 disables the hold.
+
+config THREAD_REATTACH_TIMEOUT_S
+	int "Detached time before Thread is restarted, in seconds"
+	default 300
+	range 60 86400
+	help
+	  If the device is commissioned but has had no Thread parent for this
+	  long, the Thread interface is stopped and started again. That resets
+	  OpenThread's own attach back-off, which otherwise grows to 20 minutes
+	  between attempts.
+
+config THREAD_REBOOT_TIMEOUT_S
+	int "Detached time before the device reboots, in seconds"
+	default 1200
+	range 120 86400
+	help
+	  If the device is still detached after this long it does a cold reboot.
+	  The time doubles with every consecutive recovery reboot that did not
+	  bring the network back, up to THREAD_REBOOT_TIMEOUT_MAX_S.
+
+config THREAD_REBOOT_TIMEOUT_MAX_S
+	int "Upper limit of the reboot back-off, in seconds"
+	default 86400
+	range 120 604800
+	help
+	  Longest detached time between two recovery reboots.
+
+config THREAD_STABLE_TIME_S
+	int "Attached time after which the reboot back-off is cleared, in seconds"
+	default 600
+	range 10 86400
+	help
+	  The back-off is only reset once the device has stayed attached this
+	  long, so that a marginal link does not restart it from the beginning.
+
+config BATTERY_CHECK_INTERVAL_MS
+	int "Battery check interval in milliseconds"
+	default 1800000
+	help
+	  Interval in milliseconds between battery voltage measurements.
+	  Default is 30 minutes (1800000ms) to minimize power consumption
+	  while still providing regular updates to the Matter Power Source cluster.
+
+config BATTERY_SETTLE_TIME_S
+	int "Delay between the first Thread attach and the first battery reading"
+	default 30
+	range 1 3600
+	help
+	  Boot, commissioning and attaching load the cell heavily and pull its
+	  voltage down. The first measurement waits this many seconds after the
+	  device has first attached.
+
+config BATTERY_FIRST_READING_FALLBACK_S
+	int "First battery reading if the device never attaches, in seconds"
+	default 300
+	range 10 86400
+	help
+	  Upper limit for the first measurement when there is no Thread network.
+
+config BATTERY_WARNING_VOLTAGE_MV
+	int "Battery warning voltage threshold in millivolts"
+	default 3600
+	help
+	  Battery voltage threshold in millivolts below which a warning
+	  state is reported. Default is 3600mV (roughly 10% left, see the
+	  curve in src/battery_monitor.cpp).
+
+config BATTERY_CRITICAL_VOLTAGE_MV
+	int "Battery critical voltage threshold in millivolts"
+	default 3450
+	help
+	  Battery voltage threshold in millivolts below which a critical
+	  state is reported. Default is 3450mV (a few percent left).
+
+config RF_PROBE
+	bool "Log Thread parent RSSI periodically (antenna comparison)"
+	default n
+	help
+	  Logs Thread role, parent average/last RSSI and link quality every few
+	  seconds. Intended for comparing antenna configurations with numbers
+	  rather than by feel. Requires logging to be enabled (RTT is fine).
+	  Not for deployment.
+
+config XIAO_ANTENNA_EXTERNAL
+	bool "Route the radio to the external u.FL antenna"
+	default n
+	help
+	  The XIAO nRF54L15 has an RF switch selecting between the on-board
+	  ceramic antenna and the u.FL connector. It is controlled by the
+	  rfsw_ctl regulator (P2.05, active low) and powered by rfsw_pwr
+	  (P2.03); both are regulator-boot-on, so CONFIG_REGULATOR=y alone
+	  powers the switch and selects the ceramic antenna.
+
+	  Enable this only when an external antenna is physically attached.
+	  Transmitting into an unconnected u.FL connector is worse than using
+	  the ceramic antenna, because the radio is then driving an open stub
+	  rather than a matched load.
+
+	  Requires CONFIG_REGULATOR=y.
+
+# Enable Read Client functionality for all build configurations.
+config CHIP_ENABLE_READ_CLIENT
+	default y
+
+# Sample configuration used for Thread networking
+if OPENTHREAD
+
+choice OPENTHREAD_NORDIC_LIBRARY_CONFIGURATION
+	default OPENTHREAD_NORDIC_LIBRARY_MTD
+endchoice
+
+choice OPENTHREAD_DEVICE_TYPE
+	default OPENTHREAD_MTD
+endchoice
+
+endif # OPENTHREAD
+
+config CHIP_WIFI
+	default y if BOARD_NRF7002DK_NRF5340_CPUAPP || SHIELD_NRF7002EB2
+	select DEPRECATED if SOC_SERIES_NRF53
+
+# Enable persistent storage (required for Matter commissioning data)
+config NCS_SAMPLE_MATTER_PERSISTENT_STORAGE
+	default y
+
+# Use settings-based storage backend (secure storage has issues with PSA SSF on nRF54L15)
+config NCS_SAMPLE_MATTER_SETTINGS_STORAGE_BACKEND
+	default y
+
+# Disable secure storage backend (not compatible with PSA SSF Crypto Client on nRF54L15)
+config NCS_SAMPLE_MATTER_SECURE_STORAGE_BACKEND
+	default n
+
+source "$(ZEPHYR_CONNECTEDHOMEIP_MODULE_DIR)/config/nrfconnect/chip-module/Kconfig.features"
+source "$(ZEPHYR_CONNECTEDHOMEIP_MODULE_DIR)/config/nrfconnect/chip-module/Kconfig.defaults"
+source "$(ZEPHYR_NRF_MODULE_DIR)/samples/matter/common/src/Kconfig"
+source "Kconfig.zephyr"

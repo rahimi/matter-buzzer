@@ -1,0 +1,27 @@
+#
+# Copyright (c) 2026
+#
+# SPDX-License-Identifier: LicenseRef-Nordic-5-Clause
+#
+
+# Generate Matter factory data into the factory_data_partition defined in
+# boards/xiao_nrf54l15_memory_map.dtsi.
+config MATTER_FACTORY_DATA_GENERATE
+	default y
+
+# The private key that MCUboot's public key belongs to and that every update
+# has to be signed with. It is kept outside the repository. The defaults of the
+# bootloader's own Kconfig, sourced below, are the public example keys; this
+# one comes first and wins. sysbuild.cmake stops the build if the file is
+# missing.
+config BOOT_SIGNATURE_KEY_FILE
+	default "$(HOME)/.config/matter-buzzer/signing-key.pem"
+
+# The input for the Matter OTA file.
+config DFU_MULTI_IMAGE_PACKAGE_BUILD
+	default y
+
+config DFU_MULTI_IMAGE_PACKAGE_APP
+	default y
+
+source "share/sysbuild/Kconfig"

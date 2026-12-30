@@ -1,0 +1,16 @@
+{
+  "name": "matter-buzzer-controller",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Maintenance controller for the Matter door opener (status, logs, firmware update)",
+  "type": "module",
+  "bin": { "buzzerctl": "./buzzerctl.js" },
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.js"
+  },
+  "dependencies": {
+    "@matter/main": "0.18.2",
+    "@matter/nodejs": "0.18.2"
+  }
+}

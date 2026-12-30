@@ -1,0 +1,112 @@
+/*
+ * Copyright (c) 2026
+ *
+ * SPDX-License-Identifier: LicenseRef-Nordic-5-Clause
+ */
+
+/*
+ * What MCUboot and the application have to agree on. Included by the
+ * devicetree overlays of both images.
+ */
+
+/*
+ * Flash layout, Nordic's for Matter on the nRF54L15 without external flash.
+ *
+ *   mcuboot       0x000000    52K
+ *   image-0       0x00d000   864K  the running image
+ *   image-1       0x0e5000   564K  an update, compressed
+ *   factory-data  0x172000     4K
+ *   storage       0x173000    40K
+ *                            ----
+ *                            1524K of 1524K
+ *
+ * DO NOT MOVE factory-data or storage. They hold the pairing of a deployed
+ * device: fabrics, Thread dataset and commissioning data.
+ *
+ * MCUboot cannot update itself, so its size and the start of image-0 are fixed
+ * for the lifetime of a device that is only reachable over the air.
+ */
+#include <samples/matter/nrf54l15_cpuapp_internal_partitions.dtsi>
+
+/*
+ * The last 16 KB of RAM belong to neither image. No start-up code clears them
+ * and MCUboot does not use them as working memory, so their content survives
+ * every reset, including the one that installs an update. It is lost when
+ * power is removed.
+ */
+&cpuapp_sram {
+	reg = <0x20000000 DT_SIZE_K(240)>;
+	ranges = <0x0 0x20000000 DT_SIZE_K(240)>;
+};
+
+/ {
+	/* The record of src/diagnostics.cpp, at a fixed address for reading it
+	 * over SWD. */
+	diagnostics_ram: sram@2003c000 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x2003c000 0x100>;
+		zephyr,memory-region = "DiagnosticsRam";
+		status = "okay";
+	};
+
+	/* The Matter diagnostic logs. The labels are the ones that
+	 * nrf/samples/matter/common/src/diagnostic looks for. */
+	sram@2003c100 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x2003c100 0x3f00>;
+		zephyr,memory-region = "DiagnosticLogRam";
+		status = "okay";
+
+		retainedmem {
+			compatible = "zephyr,retained-ram";
+			status = "okay";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			crash_retention: retention@0 {
+				compatible = "zephyr,retention";
+				status = "okay";
+				reg = <0x0 0x100>;
+				prefix = [08 04];
+				checksum = <2>;
+			};
+
+			network_logs_retention: retention@100 {
+				compatible = "zephyr,retention";
+				status = "okay";
+				reg = <0x100 0x1600>;
+				prefix = [06 03];
+				checksum = <2>;
+			};
+
+			end_user_logs_retention: retention@1700 {
+				compatible = "zephyr,retention";
+				status = "okay";
+				reg = <0x1700 0x2800>;
+				prefix = [05 02];
+				checksum = <2>;
+			};
+		};
+	};
+
+	aliases {
+		buzzer-ctrl = &buzzer_ctrl_gpio;
+	};
+
+	gpio_outputs {
+		compatible = "gpio-leds";
+		buzzer_ctrl_gpio: buzzer_ctrl {
+			/* D10 pin on XIAO nRF54L15 = P2.02 */
+			gpios = <&gpio2 2 GPIO_ACTIVE_HIGH>;
+			label = "Buzzer Control Output";
+		};
+	};
+};
+
+/*
+ * The board enables spi00 with MOSI on P2.02, the pin that drives the door
+ * opener. Nothing here uses SPI; make sure no driver can ever claim the pin.
+ */
+&spi00 {
+	status = "disabled";
+};

@@ -1,0 +1,72 @@
+#include "xiao_nrf54l15_memory_map.dtsi"
+
+/ {
+	zephyr,user {
+		io-channels = <&adc 0>, <&adc 1>, <&adc 2>, <&adc 3>,
+			<&adc 4>, <&adc 5>, <&adc 6>, <&adc 7>;
+	};
+
+	aliases {
+		doorring-detect = &doorring_detect_gpio;
+	};
+
+	/*
+	 * Add led1 to satisfy DK library which expects 2 LEDs.
+	 * Maps to same GPIO as led0 (USER_LED on P2.00).
+	 * The base board dtsi already defines led0.
+	 */
+	leds {
+		led1: led_1 {
+			gpios = <&gpio2 0 GPIO_ACTIVE_HIGH>;
+			label = "LED 1 (alias of LED 0)";
+		};
+	};
+
+	gpio_inputs {
+		compatible = "gpio-keys";
+		doorring_detect_gpio: doorring_detect {
+			/* D1 pin on XIAO nRF54L15 = P1.05 (must be on P1 for interrupt support) */
+			gpios = <&gpio1 5 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+			label = "Door Ring Detection Input";
+		};
+	};
+
+};
+
+&wdt31 {
+	status = "okay";
+};
+
+dmic_dev: &pdm20 {
+    status = "okay";
+};
+
+/*
+ * vbat_pwr drives P1.15, the TPS22916 load switch in front of the battery
+ * divider. The board file marks it regulator-boot-on, which makes the driver
+ * start with a reference count of 1. The enable/disable pair around each
+ * reading then only moves the count 1 -> 2 -> 1, so the switch is never opened
+ * and the divider drains the cell permanently.
+ *
+ * Without the property the count starts at 0 and the switch is closed only
+ * during a reading. Adding a node here that omits the property would not be
+ * enough, because devicetree merges it with the board's.
+ */
+&vbat_pwr {
+	/delete-property/ regulator-boot-on;
+};
+
+&adc {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	channel@7 {
+		reg = <7>;
+		zephyr,gain = "ADC_GAIN_1_4";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,input-positive = <NRF_SAADC_AIN7>;
+		zephyr,resolution = <12>;
+	};
+};

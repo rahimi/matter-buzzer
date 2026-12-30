@@ -1,0 +1,15 @@
+# editors
+*.swp
+*~
+
+# macOS
+.DS_Store
+
+# build
+/build*/
+
+# Per-device commissioning credentials - never commit
+credentials.conf
+
+# npm packages of the test controller
+tools/controller/node_modules/
